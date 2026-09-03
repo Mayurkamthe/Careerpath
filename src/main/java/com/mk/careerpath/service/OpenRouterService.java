@@ -2,27 +2,31 @@ package com.mk.careerpath.service;
 
 import com.mk.careerpath.entity.SystemSettings;
 import com.mk.careerpath.repository.SystemSettingsRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.util.Map;
 import java.util.Optional;
 
 /**
- * OpenRouterService - handles all AI API calls via OpenRouter
- * Supports Gemini, GPT, Claude, DeepSeek models
+ * OpenRouterService - handles all AI calls via OpenRouter, using Spring AI's
+ * OpenAiChatModel (OpenRouter exposes an OpenAI-compatible Chat Completions API).
+ * Supports Gemini, GPT, Claude, DeepSeek models - whatever the configured model id supports.
+ *
+ * The API key and model are stored in SystemSettings and can be changed at runtime from
+ * Admin -> System Settings, so a fresh OpenAiChatModel/ChatClient is built per call rather
+ * than wired once as a singleton bean.
  */
 @Service
 public class OpenRouterService {
 
-    @Value("${app.openrouter.api-url}")
-    private String apiUrl;
+    @Value("${app.openrouter.base-url}")
+    private String baseUrl;
 
     @Value("${app.openrouter.model}")
     private String defaultModel;
@@ -30,11 +34,8 @@ public class OpenRouterService {
     @Autowired
     private SystemSettingsRepository settingsRepo;
 
-    private final HttpClient httpClient = HttpClient.newHttpClient();
-    private final ObjectMapper mapper = new ObjectMapper();
-
     /**
-     * Send a message to OpenRouter AI and get response
+     * Send a message to OpenRouter AI (via Spring AI) and get response
      */
     public String chat(String systemPrompt, String userMessage) {
         try {
@@ -44,24 +45,17 @@ public class OpenRouterService {
             }
 
             String model = getModel();
-            String requestBody = buildRequestBody(systemPrompt, userMessage, model);
+            ChatClient chatClient = buildChatClient(apiKey, model);
 
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(apiUrl))
-                    .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + apiKey)
-                    .header("HTTP-Referer", "http://localhost:8080")
-                    .header("X-Title", "AI Career Portal")
-                    .POST(HttpRequest.BodyPublishers.ofString(requestBody))
-                    .build();
+            String content = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(userMessage)
+                    .call()
+                    .content();
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-
-            if (response.statusCode() == 200) {
-                return extractResponse(response.body());
-            } else {
-                return "❌ AI Error (Status " + response.statusCode() + "): Please check your API key and try again.";
-            }
+            return (content != null && !content.isBlank())
+                    ? content
+                    : "❌ AI Error: empty response from model.";
 
         } catch (Exception e) {
             return "❌ Error calling AI: " + e.getMessage();
@@ -139,40 +133,28 @@ public class OpenRouterService {
         return chat(systemPrompt, question);
     }
 
-    // Build JSON request body
-    private String buildRequestBody(String systemPrompt, String userMessage, String model) {
-        return String.format("""
-            {
-                "model": "%s",
-                "max_tokens": 1500,
-                "messages": [
-                    {"role": "system", "content": %s},
-                    {"role": "user", "content": %s}
-                ]
-            }
-            """,
-                model,
-                toJsonString(systemPrompt),
-                toJsonString(userMessage));
-    }
+    // Build a ChatClient backed by an OpenAiChatModel pointed at OpenRouter,
+    // using the currently configured api key/model (read from SystemSettings).
+    private ChatClient buildChatClient(String apiKey, String model) {
+        OpenAiApi openAiApi = OpenAiApi.builder()
+                .baseUrl(baseUrl)
+                .apiKey(apiKey)
+                .build();
 
-    // Extract text from API response
-    private String extractResponse(String responseBody) {
-        try {
-            JsonNode root = mapper.readTree(responseBody);
-            return root.path("choices").get(0).path("message").path("content").asText();
-        } catch (Exception e) {
-            return "Error parsing response: " + e.getMessage();
-        }
-    }
+        OpenAiChatOptions options = OpenAiChatOptions.builder()
+                .model(model)
+                .maxTokens(1500)
+                .httpHeaders(Map.of(
+                        "HTTP-Referer", "http://localhost:8080",
+                        "X-Title", "AI Career Portal"))
+                .build();
 
-    // Safely escape string for JSON
-    private String toJsonString(String text) {
-        try {
-            return mapper.writeValueAsString(text);
-        } catch (Exception e) {
-            return "\"" + text.replace("\"", "\\\"") + "\"";
-        }
+        OpenAiChatModel chatModel = OpenAiChatModel.builder()
+                .openAiApi(openAiApi)
+                .defaultOptions(options)
+                .build();
+
+        return ChatClient.builder(chatModel).build();
     }
 
     // Get API key from settings
