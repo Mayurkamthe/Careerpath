@@ -86,95 +86,301 @@
     @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-6px)} }
 </style>
 <script>
-    const chatMessages = document.getElementById('chatMessages');
-    chatMessages.scrollTop = chatMessages.scrollHeight;
 
-    function handleKey(e) {
-        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    const chatMessages = document.getElementById("chatMessages");
+    const chatInput = document.getElementById("chatInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const typingIndicator = document.getElementById("typingIndicator");
+
+    // Scroll to bottom
+    if (chatMessages) {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
     }
-    function autoResize(el) {
-        el.style.height = 'auto';
-        el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+
+    // =========================================================
+    // ENTER KEY
+    // =========================================================
+
+    function handleKey(event) {
+
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            sendMessage();
+        }
     }
+
+    // =========================================================
+    // TEXTAREA AUTO RESIZE
+    // =========================================================
+
+    function autoResize(element) {
+
+        element.style.height = "auto";
+
+        element.style.height =
+            Math.min(element.scrollHeight, 120) + "px";
+    }
+
+    // =========================================================
+    // SEND MESSAGE
+    // =========================================================
 
     async function sendMessage() {
-        const input = document.getElementById('chatInput');
-        const msg = input.value.trim();
-        if (!msg) return;
 
-        appendMessage(msg, 'user');
-        input.value = '';
-        input.style.height = 'auto';
-        document.getElementById('typingIndicator').style.display = 'block';
-        document.getElementById('sendBtn').disabled = true;
-        chatMessages.scrollTop = chatMessages.scrollHeight;
+        const message = chatInput.value.trim();
 
-        // AI reply bubble - starts empty, filled in live as chunks stream in
-        const aiBubble = appendMessage('', 'ai');
-        let started = false;
-
-        try {
-            const res = await fetch('/student/chat/stream?message=' + encodeURIComponent(msg));
-            if (!res.ok || !res.body) throw new Error('Stream request failed');
-
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder();
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                if (!started) {
-                    document.getElementById('typingIndicator').style.display = 'none';
-                    started = true;
-                }
-                aiBubble.textContent += decoder.decode(value, { stream: true });
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-            }
-
-            if (!aiBubble.textContent.trim()) {
-                aiBubble.textContent = 'No response received. Please try again.';
-            }
-        } catch (e) {
-            aiBubble.textContent = aiBubble.textContent || 'Something went wrong. Please try again.';
+        if (!message) {
+            return;
         }
 
-        document.getElementById('typingIndicator').style.display = 'none';
-        document.getElementById('sendBtn').disabled = false;
-        chatMessages.scrollTop = chatMessages.scrollHeight;
+        // Disable button
+        sendBtn.disabled = true;
+
+        // Show user message
+        appendMessage(message, "user");
+
+        // Clear input
+        chatInput.value = "";
+        chatInput.style.height = "auto";
+
+        // Show typing
+        typingIndicator.style.display = "block";
+
+        chatMessages.scrollTop =
+            chatMessages.scrollHeight;
+
+        // Create empty AI bubble
+        const aiBubble =
+            appendMessage("", "ai");
+
+        try {
+
+            /*
+             * Use the normal POST endpoint first.
+             *
+             * This is much easier to debug than streaming.
+             */
+            const response = await fetch(
+                "/student/chat/send",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/x-www-form-urlencoded;charset=UTF-8"
+                    },
+
+                    body:
+                        "message=" +
+                        encodeURIComponent(message)
+                }
+            );
+
+            console.log(
+                "Chat HTTP status:",
+                response.status
+            );
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "HTTP " + response.status
+                );
+            }
+
+            const data =
+                await response.json();
+
+            console.log(
+                "Chat response:",
+                data
+            );
+
+            if (data.error) {
+
+                aiBubble.textContent =
+                    "⚠️ " + data.error;
+
+            } else if (data.response) {
+
+                aiBubble.textContent =
+                    data.response;
+
+            } else {
+
+                aiBubble.textContent =
+                    "❌ Empty response from server.";
+            }
+
+        } catch (error) {
+
+            console.error(
+                "Chat error:",
+                error
+            );
+
+            aiBubble.textContent =
+                "❌ Unable to connect to AI. Check the server console.";
+
+        } finally {
+
+            typingIndicator.style.display = "none";
+
+            sendBtn.disabled = false;
+
+            chatMessages.scrollTop =
+                chatMessages.scrollHeight;
+        }
     }
 
-    // Builds a message bubble via DOM APIs (not innerHTML) so text is safely
-    // escaped and, for AI replies, the bubble element can be returned and its
-    // textContent updated live as streamed chunks arrive.
+    // =========================================================
+    // APPEND MESSAGE
+    // =========================================================
+
     function appendMessage(text, role) {
-        const isUser = role === 'user';
 
-        const wrapper = document.createElement('div');
-        wrapper.style.cssText = 'display:flex;gap:12px;align-items:flex-start;' + (isUser ? 'flex-direction:row-reverse;' : '');
+        const isUser =
+            role === "user";
 
-        const avatar = document.createElement('div');
-        avatar.style.cssText = `width:36px;height:36px;border-radius:50%;background:${isUser ? '#e5e7eb' : 'linear-gradient(135deg,#4f6ef7,#7c3aed)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;`;
-        avatar.innerHTML = `<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="${isUser ? '#6b7280' : '#fff'}"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${isUser ? 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' : 'M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z'}"/></svg>`;
+        const wrapper =
+            document.createElement("div");
 
-        const col = document.createElement('div');
-        col.style.maxWidth = '70%';
+        wrapper.style.cssText =
+            "display:flex;" +
+            "gap:12px;" +
+            "align-items:flex-start;" +
+            (isUser
+                ? "flex-direction:row-reverse;"
+                : "");
 
-        const label = document.createElement('p');
-        label.style.cssText = `font-size:12px;font-weight:600;color:#6b7280;margin:0 0 4px;${isUser ? 'text-align:right;' : ''}`;
-        label.textContent = isUser ? 'You' : 'AI Advisor';
+        // Avatar
+        const avatar =
+            document.createElement("div");
 
-        const bubble = document.createElement('div');
-        bubble.style.cssText = `background:${isUser ? '#4f6ef7' : '#f5f6f8'};border-radius:${isUser ? '12px 0 12px 12px' : '0 12px 12px 12px'};padding:14px 16px;font-size:14px;line-height:1.6;color:${isUser ? '#fff' : '#374151'};white-space:pre-wrap;`;
+        avatar.style.cssText =
+            "width:36px;" +
+            "height:36px;" +
+            "border-radius:50%;" +
+            "background:" +
+            (isUser
+                ? "#e5e7eb"
+                : "linear-gradient(135deg,#4f6ef7,#7c3aed)") +
+            ";" +
+            "display:flex;" +
+            "align-items:center;" +
+            "justify-content:center;" +
+            "flex-shrink:0;";
+
+        avatar.innerHTML =
+            isUser
+                ? `
+                    <svg width="18"
+                         height="18"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="#6b7280">
+
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M16 7a4 4 0 11-8 0
+                               4 4 0 018 0z
+                               M12 14a7 7 0 00-7 7h14
+                               a7 7 0 00-7-7z"/>
+                    </svg>
+                `
+                : `
+                    <svg width="18"
+                         height="18"
+                         fill="none"
+                         viewBox="0 0 24 24"
+                         stroke="#fff">
+
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M9.663 17h4.673
+                               M12 3v1
+                               m6.364 1.636l-.707.707
+                               M21 12h-1
+                               M4 12H3
+                               m3.343-5.657l-.707-.707
+                               m2.828 9.9a5 5 0 117.072 0
+                               l-.548.547
+                               A3.374 3.374 0 0014 18.469V19
+                               a2 2 0 11-4 0v-.531
+                               c0-.895-.356-1.754-.988-2.386
+                               l-.548-.547z"/>
+                    </svg>
+                `;
+
+        // Column
+        const column =
+            document.createElement("div");
+
+        column.style.maxWidth = "70%";
+
+        // Label
+        const label =
+            document.createElement("p");
+
+        label.style.cssText =
+            "font-size:12px;" +
+            "font-weight:600;" +
+            "color:#6b7280;" +
+            "margin:0 0 4px;" +
+            (isUser
+                ? "text-align:right;"
+                : "");
+
+        label.textContent =
+            isUser
+                ? "You"
+                : "AI Advisor";
+
+        // Bubble
+        const bubble =
+            document.createElement("div");
+
+        bubble.style.cssText =
+            "background:" +
+            (isUser
+                ? "#4f6ef7"
+                : "#f5f6f8") +
+            ";" +
+            "border-radius:" +
+            (isUser
+                ? "12px 0 12px 12px"
+                : "0 12px 12px 12px") +
+            ";" +
+            "padding:14px 16px;" +
+            "font-size:14px;" +
+            "line-height:1.6;" +
+            "color:" +
+            (isUser
+                ? "#fff"
+                : "#374151") +
+            ";" +
+            "white-space:pre-wrap;";
+
         bubble.textContent = text;
 
-        col.appendChild(label);
-        col.appendChild(bubble);
+        column.appendChild(label);
+        column.appendChild(bubble);
+
         wrapper.appendChild(avatar);
-        wrapper.appendChild(col);
-        chatMessages.insertBefore(wrapper, document.getElementById('typingIndicator'));
+        wrapper.appendChild(column);
+
+        chatMessages.insertBefore(
+            wrapper,
+            typingIndicator
+        );
 
         return bubble;
     }
+
 </script>
 </body>
 </html>
