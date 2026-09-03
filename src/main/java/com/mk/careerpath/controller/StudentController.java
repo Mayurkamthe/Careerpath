@@ -14,6 +14,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import reactor.core.publisher.Flux;
 import java.util.*;
 
 /**
@@ -194,6 +195,21 @@ public class StudentController {
         if (student == null) return Map.of("error", "Not logged in");
         ChatHistory chat = chatService.sendMessage(student, message);
         return Map.of("response", chat.getAiResponse());
+    }
+
+    /**
+     * Streaming counterpart of /chat/send - emits the AI response as Server-Sent
+     * Events (text chunks) so the UI can render it live instead of waiting for the
+     * full reply, then persists the full message to chat history once done.
+     */
+    @GetMapping(value = "/chat/stream", produces = MediaType.TEXT_PLAIN_VALUE)
+    @ResponseBody
+    public Flux<String> streamChat(@RequestParam String message, HttpSession session) {
+        Student student = getStudent(session);
+        if (student == null) {
+            return Flux.just("⚠️ Not logged in");
+        }
+        return chatService.streamMessage(student, message);
     }
 
     // ======================== PDF DOWNLOAD ========================

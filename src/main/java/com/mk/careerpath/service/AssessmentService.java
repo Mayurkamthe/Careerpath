@@ -2,6 +2,8 @@ package com.mk.careerpath.service;
 
 import com.mk.careerpath.entity.*;
 import com.mk.careerpath.repository.*;
+import com.mk.careerpath.service.ai.CareerAssessmentResult;
+import com.mk.careerpath.service.ai.OpenRouterNotConfiguredException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -84,40 +86,43 @@ public class AssessmentService {
         // Build student data summary for AI
         String studentData = buildStudentDataSummary(student);
 
-        // Call AI
-        String aiResponse = openRouterService.generateCareerAssessment(studentData);
-
-        // Parse AI response and save
         AIReport report = aiReportRepo.findByStudent(student).orElse(new AIReport());
         report.setStudent(student);
-        report.setFullResponse(aiResponse);
         report.setGeneratedAt(LocalDateTime.now());
 
-        // Try to parse JSON response
         try {
-            var json = mapper.readTree(aiResponse);
-            report.setPersonality(getJsonField(json, "personality"));
-            report.setStrengths(getJsonField(json, "strengths"));
-            report.setWeaknesses(getJsonField(json, "weaknesses"));
-            report.setBestCareers(getJsonField(json, "bestCareers"));
-            report.setSkillsToLearn(getJsonField(json, "skillsToLearn"));
-            report.setCertifications(getJsonField(json, "certifications"));
-            report.setRecommendedCourses(getJsonField(json, "recommendedCourses"));
-            report.setRecommendedJobs(getJsonField(json, "recommendedJobs"));
-            report.setInternshipSuggestions(getJsonField(json, "internshipSuggestions"));
-            report.setCareerRoadmap(getJsonField(json, "careerRoadmap"));
-            try {
-                report.setCareerMatchPercent(json.path("careerMatchPercent").asInt(75));
-            } catch (Exception e) {
-                report.setCareerMatchPercent(75);
-            }
+            // Call AI - deserialized straight into a record by Spring AI's entity() converter
+            CareerAssessmentResult result = openRouterService.generateCareerAssessment(studentData);
+
+            report.setFullResponse(mapper.writeValueAsString(result));
+            report.setPersonality(orDefault(result.personality()));
+            report.setStrengths(orDefault(result.strengths()));
+            report.setWeaknesses(orDefault(result.weaknesses()));
+            report.setBestCareers(orDefault(result.bestCareers()));
+            report.setSkillsToLearn(orDefault(result.skillsToLearn()));
+            report.setCertifications(orDefault(result.certifications()));
+            report.setRecommendedCourses(orDefault(result.recommendedCourses()));
+            report.setRecommendedJobs(orDefault(result.recommendedJobs()));
+            report.setInternshipSuggestions(orDefault(result.internshipSuggestions()));
+            report.setCareerRoadmap(orDefault(result.careerRoadmap()));
+            report.setCareerMatchPercent(result.careerMatchPercent() != null ? result.careerMatchPercent() : 75);
+
+        } catch (OpenRouterNotConfiguredException e) {
+            report.setFullResponse(e.getMessage());
+            report.setPersonality("⚠️ " + e.getMessage());
+            report.setCareerMatchPercent(0);
         } catch (Exception e) {
-            // If JSON parsing fails, store raw response
+            // AI call/parsing failed - keep the report usable rather than blowing up
+            report.setFullResponse("Error generating report: " + e.getMessage());
             report.setPersonality("Analysis complete - see full report");
             report.setCareerMatchPercent(75);
         }
 
         return aiReportRepo.save(report);
+    }
+
+    private String orDefault(String value) {
+        return value != null && !value.isBlank() ? value : "Not available";
     }
 
     public Optional<AIReport> getAIReport(Student student) {
@@ -151,9 +156,5 @@ public class AssessmentService {
             sb.append(a.getAssessmentType()).append(" Score: ").append(a.getTotalScore()).append("\n");
         }
         return sb.toString();
-    }
-
-    private String getJsonField(com.fasterxml.jackson.databind.JsonNode node, String field) {
-        return node.path(field).asText("Not available");
     }
 }
