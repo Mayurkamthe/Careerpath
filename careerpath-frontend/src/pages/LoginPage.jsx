@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Navigate } from 'react-router-dom'
 import { login, registerSendOtp, registerVerify } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { User, Lock, Eye, EyeOff, ArrowRight, CheckCircle2, Mail } from 'lucide-react'
@@ -22,7 +22,7 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
-  const { loginUser } = useAuth()
+  const { loginUser, isLoggedIn, user } = useAuth()
   const navigate = useNavigate()
 
   const ROLE_ROUTES = {
@@ -32,13 +32,16 @@ export default function LoginPage() {
     PARENT: '/parent/dashboard',
   }
 
+  // Already signed in: skip the login screen
+  if (isLoggedIn && ROLE_ROUTES[user?.role]) return <Navigate to={ROLE_ROUTES[user.role]} replace />
+
   const handleLoginSubmit = async (e) => {
     e.preventDefault()
     setError('')
     setSuccess('')
     setLoading(true)
     try {
-      const res = await login(username, password)
+      const res = await login(username.trim(), password)
       const data = res.data.data
       loginUser(data)
       navigate(ROLE_ROUTES[data.role] || '/login')
@@ -55,7 +58,7 @@ export default function LoginPage() {
     setSuccess('')
     setLoading(true)
     try {
-      await registerSendOtp(regEmail)
+      await registerSendOtp(regEmail.trim())
       setOtpSent(true)
       setSuccess('OTP sent to your email! (Check backend logs for dev)')
     } catch (err) {
@@ -71,7 +74,7 @@ export default function LoginPage() {
     setSuccess('')
     setLoading(true)
     try {
-      await registerVerify({ email: regEmail, otp, fullName: regName, password: regPassword })
+      await registerVerify({ email: regEmail.trim(), otp, fullName: regName, password: regPassword })
       setSuccess('Account created successfully! You can now sign in.')
       setIsRegistering(false)
       setOtpSent(false)
@@ -193,6 +196,11 @@ export default function LoginPage() {
                     onChange={e => setPassword(e.target.value)}
                     required
                   />
+                  <button type="button" tabIndex={-1} onClick={() => setShowPwd(v => !v)}
+                    aria-label={showPwd ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                    {showPwd ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
                 </div>
               </div>
 
@@ -262,6 +270,11 @@ export default function LoginPage() {
                     onChange={e => setRegPassword(e.target.value)}
                     required
                   />
+                  <button type="button" tabIndex={-1} onClick={() => setShowPwd(v => !v)}
+                    aria-label={showPwd ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                    {showPwd ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  </button>
                 </div>
               </div>
 
