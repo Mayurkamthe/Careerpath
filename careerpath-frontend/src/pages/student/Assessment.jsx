@@ -14,6 +14,8 @@ export default function Assessment() {
 
   useEffect(() => {
     setLoading(true)
+    setError('')
+    setData(null)
     getAssessmentQuestions(type)
       .then(r => {
         setData(r.data.data)
@@ -34,7 +36,7 @@ export default function Assessment() {
       await submitAssessment({ assessmentType: type.toUpperCase(), answers })
       navigate('/student/dashboard')
     } catch (err) {
-      setError('Failed to submit assessment')
+      setError(err.response?.data?.message || 'Failed to submit assessment')
       setSubmitting(false)
     }
   }
@@ -50,11 +52,16 @@ export default function Assessment() {
           <div className="card" style={{ padding: '24px' }}>
             <h2 className="section-title">{data.type} Assessment</h2>
             
-            {data.existingAssessment ? (
+            {data.existingAssessment?.completed ? (
               <div className="alert alert-success" style={{ marginTop: '20px' }}>
                 You have already completed this assessment.
               </div>
             ) : (
+              data.questions.length === 0 ? (
+              <div className="alert alert-error" style={{ marginTop: '20px' }}>
+                No questions are available for this assessment yet. Please contact your administrator.
+              </div>
+              ) : (
               <form onSubmit={handleSubmit} style={{ marginTop: '20px' }}>
                 {data.questions.map((q, idx) => (
                   <div key={q.id} style={{ marginBottom: '24px' }}>
@@ -85,6 +92,7 @@ export default function Assessment() {
                   {submitting ? 'Submitting...' : 'Submit Assessment'}
                 </button>
               </form>
+              )
             )}
           </div>
         )}

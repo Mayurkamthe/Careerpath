@@ -36,7 +36,10 @@ export default function Dashboard() {
   if (error) return <><StudentSidebar /><main className="main-content"><div className="alert alert-error">{error}</div></main></>
   if (!data) return null
 
-  const assessments = data.assessments || {}
+  // API returns a list of Assessment objects; index completed ones by type
+  const assessments = Array.isArray(data.assessments)
+    ? Object.fromEntries(data.assessments.filter(a => a.completed).map(a => [String(a.assessmentType).toUpperCase(), true]))
+    : (data.assessments || {})
   const report = data.report
 
   return (
