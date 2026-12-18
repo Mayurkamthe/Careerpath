@@ -47,6 +47,28 @@ public class Student {
     @Column(length = 500)
     private String careerGoal;
 
+    // Additional Academic Info
+    private Double sscPercentage;
+    private Double hscPercentage;
+    private Double diplomaPercentage;
+    private Double degreePercentage;
+    private Double cgpa;
+
+    // Additional Profile Info
+    @Column(length = 500)
+    private String softSkills;
+
+    @Column(length = 500)
+    private String languages;
+
+    @Column(length = 1000)
+    private String certifications;
+
+    @Column(length = 1000)
+    private String projects;
+
+    private String preferredLocation;
+
     // Parent link
     private Long parentId;
 
@@ -116,6 +138,36 @@ public class Student {
 
     public String getCareerGoal() { return careerGoal; }
     public void setCareerGoal(String careerGoal) { this.careerGoal = careerGoal; }
+
+    public Double getSscPercentage() { return sscPercentage; }
+    public void setSscPercentage(Double sscPercentage) { this.sscPercentage = sscPercentage; }
+
+    public Double getHscPercentage() { return hscPercentage; }
+    public void setHscPercentage(Double hscPercentage) { this.hscPercentage = hscPercentage; }
+
+    public Double getDiplomaPercentage() { return diplomaPercentage; }
+    public void setDiplomaPercentage(Double diplomaPercentage) { this.diplomaPercentage = diplomaPercentage; }
+
+    public Double getDegreePercentage() { return degreePercentage; }
+    public void setDegreePercentage(Double degreePercentage) { this.degreePercentage = degreePercentage; }
+
+    public Double getCgpa() { return cgpa; }
+    public void setCgpa(Double cgpa) { this.cgpa = cgpa; }
+
+    public String getSoftSkills() { return softSkills; }
+    public void setSoftSkills(String softSkills) { this.softSkills = softSkills; }
+
+    public String getLanguages() { return languages; }
+    public void setLanguages(String languages) { this.languages = languages; }
+
+    public String getCertifications() { return certifications; }
+    public void setCertifications(String certifications) { this.certifications = certifications; }
+
+    public String getProjects() { return projects; }
+    public void setProjects(String projects) { this.projects = projects; }
+
+    public String getPreferredLocation() { return preferredLocation; }
+    public void setPreferredLocation(String preferredLocation) { this.preferredLocation = preferredLocation; }
 
     public Long getParentId() { return parentId; }
     public void setParentId(Long parentId) { this.parentId = parentId; }

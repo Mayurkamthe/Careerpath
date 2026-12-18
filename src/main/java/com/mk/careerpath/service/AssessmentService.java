@@ -45,21 +45,36 @@ public class AssessmentService {
         assessment.setCompleted(true);
         assessment.setCompletedAt(LocalDateTime.now());
 
-        // Calculate score for aptitude
+        // Calculate score for aptitude and category scores
         int score = 0;
-        if ("APTITUDE".equals(type)) {
-            List<Question> questions = getQuestions(type);
-            for (Question q : questions) {
-                String answer = answers.get("q_" + q.getId());
+        Map<String, Integer> catScores = new HashMap<>();
+        List<Question> questions = getQuestions(type);
+        
+        for (Question q : questions) {
+            String answer = answers.get("q_" + q.getId());
+            if (answer == null || answer.isBlank()) continue;
+            
+            String cat = q.getCategory() != null ? q.getCategory() : "Uncategorized";
+            catScores.putIfAbsent(cat, 0);
+
+            if ("APTITUDE".equals(type)) {
                 if (q.getCorrectAnswer() != null && q.getCorrectAnswer().equals(answer)) {
-                    score++;
+                    score += q.getMarks();
+                    catScores.put(cat, catScores.get(cat) + q.getMarks());
                 }
+            } else {
+                score++;
+                // Simplistic scoring for non-aptitude for now (could map option index to points later)
+                catScores.put(cat, catScores.get(cat) + 1);
             }
-        } else {
-            score = answers.size(); // Completed count for personality/interest
         }
 
         assessment.setTotalScore(score);
+        try {
+            assessment.setCategoryScoresJson(mapper.writeValueAsString(catScores));
+        } catch (Exception e) {
+            assessment.setCategoryScoresJson("{}");
+        }
 
         // Save answers as JSON
         try {
@@ -96,6 +111,7 @@ public class AssessmentService {
 
             report.setFullResponse(mapper.writeValueAsString(result));
             report.setPersonality(orDefault(result.personality()));
+            report.setTopCareerMatch(orDefault(result.topCareerMatch()));
             report.setStrengths(orDefault(result.strengths()));
             report.setWeaknesses(orDefault(result.weaknesses()));
             report.setBestCareers(orDefault(result.bestCareers()));

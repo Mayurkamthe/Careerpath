@@ -20,6 +20,8 @@ public class AIReport {
 
     private String personality;
 
+    private String topCareerMatch;
+
     @Column(length = 1000)
     private String strengths;
 
@@ -64,6 +66,9 @@ public class AIReport {
 
     public String getPersonality() { return personality; }
     public void setPersonality(String personality) { this.personality = personality; }
+
+    public String getTopCareerMatch() { return topCareerMatch; }
+    public void setTopCareerMatch(String topCareerMatch) { this.topCareerMatch = topCareerMatch; }
 
     public String getStrengths() { return strengths; }
     public void setStrengths(String strengths) { this.strengths = strengths; }

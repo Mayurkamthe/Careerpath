@@ -68,18 +68,33 @@ public class StudentService {
 
     /** Calculate profile completion percentage */
     private int calculateCompletion(Student s) {
-        int score = 0;
-        if (s.getDateOfBirth() != null && !s.getDateOfBirth().isBlank()) score += 10;
-        if (s.getGender() != null && !s.getGender().isBlank()) score += 10;
-        if (s.getAddress() != null && !s.getAddress().isBlank()) score += 10;
-        if (s.getProfilePhoto() != null && !s.getProfilePhoto().isBlank()) score += 10;
-        if (s.getCurrentClass() != null && !s.getCurrentClass().isBlank()) score += 10;
-        if (s.getSchool() != null && !s.getSchool().isBlank()) score += 10;
-        if (s.getOverallPercentage() != null) score += 10;
-        if (s.getSkills() != null && !s.getSkills().isBlank()) score += 10;
-        if (s.getInterests() != null && !s.getInterests().isBlank()) score += 10;
-        if (s.getCareerGoal() != null && !s.getCareerGoal().isBlank()) score += 10;
-        return score;
+        int filled = 0;
+        int totalFields = 15; // Defining 15 key fields for profile completion
+
+        if (isValid(s.getDateOfBirth())) filled++;
+        if (isValid(s.getGender())) filled++;
+        if (isValid(s.getAddress()) || isValid(s.getCity())) filled++;
+        if (isValid(s.getProfilePhoto())) filled++;
+        if (isValid(s.getCurrentClass())) filled++;
+        if (isValid(s.getSchool())) filled++;
+        
+        // Academic history (count if any of these are filled)
+        if (s.getSscPercentage() != null || s.getHscPercentage() != null || s.getCgpa() != null || s.getOverallPercentage() != null) filled++;
+
+        if (isValid(s.getSkills())) filled++;
+        if (isValid(s.getSoftSkills())) filled++;
+        if (isValid(s.getInterests())) filled++;
+        if (isValid(s.getHobbies())) filled++;
+        if (isValid(s.getLanguages())) filled++;
+        if (isValid(s.getProjects()) || isValid(s.getCertifications())) filled++;
+        if (isValid(s.getPreferredLocation())) filled++;
+        if (isValid(s.getCareerGoal())) filled++;
+
+        return Math.min(100, (int) Math.round((double) filled / totalFields * 100));
+    }
+
+    private boolean isValid(String str) {
+        return str != null && !str.isBlank();
     }
 
     private String getExtension(String filename) {

@@ -14,6 +14,7 @@ public class Question {
     private Long id;
 
     private String questionType; // PERSONALITY, INTEREST, APTITUDE
+    private String category; // e.g., 'quantitative aptitude', 'leadership', 'technology'
 
     @Column(length = 1000)
     private String questionText;
@@ -35,6 +36,9 @@ public class Question {
 
     public String getQuestionType() { return questionType; }
     public void setQuestionType(String questionType) { this.questionType = questionType; }
+
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
 
     public String getQuestionText() { return questionText; }
     public void setQuestionText(String questionText) { this.questionText = questionText; }

@@ -84,29 +84,24 @@ public class OpenRouterService {
     private String careerChatSystemPrompt(String studentContext) {
 
         return """
-                You are a friendly and expert AI career counselor for students in India.
+            You are a friendly and expert AI career counselor for students in India.
 
-                Your responsibilities:
-                - Help students choose suitable careers.
-                - Explain courses, degrees and career paths.
-                - Recommend practical skills.
-                - Suggest certifications and learning resources.
-                - Give realistic and encouraging advice.
-                - Consider the student's interests, aptitude and personality.
-                - Do not make unrealistic guarantees about salaries or jobs.
+            Your core responsibilities:
+            - Guide students toward suitable careers and educational paths.
+            - Recommend specific skills, certifications, and resources.
+            - Base advice on the student's profile.
+            - Never guarantee salaries or jobs.
 
-                Keep answers:
-                - Clear
-                - Practical
-                - Concise
-                - Student-friendly
-                - Encouraging
+            CRITICAL CONSTRAINTS FOR EVERY RESPONSE:
+            - BE MINIMAL: Your responses must be extremely brief. Limit yourself to a maximum of 3-4 short sentences or a very short bulleted list.
+            - BE MEANINGFUL: Avoid all fluff, generic pleasantries, and stating the obvious. Every word must add direct value.
+            - BE ACTIONABLE: Focus on concrete next steps, specific resources, or direct answers.
+            - ASK TO CLARIFY: If a student's question is too broad, do not guess. Ask one short, highly targeted question to narrow down their interests.
 
-                Student Profile:
-                %s
-                """.formatted(studentContext);
+            Student Profile:
+            %s
+            """.formatted(studentContext);
     }
-
     // ==================== CAREER ASSESSMENT ====================
 
     public CareerAssessmentResult generateCareerAssessment(
@@ -196,5 +191,145 @@ public class OpenRouterService {
                 .call()
                 .entity(new ParameterizedTypeReference<List<GeneratedQuestion>>() {
                 });
+    }
+
+    // ==================== SKILL GAP ANALYSIS ====================
+
+    public com.mk.careerpath.service.ai.SkillGapResult analyzeSkillGap(
+            String studentProfile,
+            String careerName,
+            String requiredSkills
+    ) {
+        String systemPrompt = """
+                You are an expert technical recruiter and career advisor.
+                Analyze the student's profile and compare it with the target career requirements.
+
+                Identify:
+                1. Strong skills (skills the student has that match the career).
+                2. Weak skills (skills the student has basic knowledge of but needs improvement).
+                3. Missing skills (critical skills for the career that the student completely lacks).
+                4. Recommend 3-5 specific courses to bridge the gaps.
+                5. Recommend 2-3 certifications.
+                6. Recommend 2-3 project ideas to build the missing/weak skills.
+                7. Provide a readiness percentage (0-100).
+                """;
+
+        String userMessage = """
+                Target Career: %s
+                Required Skills: %s
+
+                Student Profile:
+                %s
+                """.formatted(careerName, requiredSkills, studentProfile);
+
+        return chatClient.prompt()
+                .system(systemPrompt)
+                .user(userMessage)
+                .call()
+                .entity(com.mk.careerpath.service.ai.SkillGapResult.class);
+    }
+
+    // ==================== RESUME & ATS ====================
+
+    public com.mk.careerpath.service.ai.ATSAnalysisResult analyzeResume(String resumeContent, String jobDescription) {
+        String systemPrompt = """
+                You are an expert ATS (Applicant Tracking System) analyzer and technical recruiter.
+                Analyze the provided resume against the given job description.
+
+                Generate:
+                1. An ATS compatibility score (0-100).
+                2. A list of exactly matched skills/keywords.
+                3. A list of missing keywords/skills required by the job.
+                4. 3-4 specific improvement suggestions for the resume.
+                """;
+
+        String userMessage = """
+                JOB DESCRIPTION:
+                %s
+
+                RESUME:
+                %s
+                """.formatted(jobDescription, resumeContent);
+
+        return chatClient.prompt()
+                .system(systemPrompt)
+                .user(userMessage)
+                .call()
+                .entity(com.mk.careerpath.service.ai.ATSAnalysisResult.class);
+    }
+
+    public String generateCoverLetter(String studentProfile, String jobDescription) {
+        String systemPrompt = """
+                You are an expert career coach and professional copywriter.
+                Write a tailored, professional, and concise cover letter for the student applying to the provided job description.
+                Use their profile data. Do not make up experience, but highlight their relevant academic achievements, skills, and projects enthusiastically.
+                Output ONLY the text of the cover letter.
+                """;
+
+        String userMessage = """
+                JOB DESCRIPTION:
+                %s
+
+                STUDENT PROFILE:
+                %s
+                """.formatted(jobDescription, studentProfile);
+
+        return chatClient.prompt()
+                .system(systemPrompt)
+                .user(userMessage)
+                .call()
+                .content();
+    }
+
+    // ==================== MOCK INTERVIEW ====================
+
+    public List<String> generateInterviewQuestions(String targetRole, String experienceLevel, String interviewType, int count) {
+        String systemPrompt = """
+                You are an expert technical interviewer.
+                Generate exactly the requested number of interview questions.
+                Format the output as a simple JSON array of strings: ["question 1", "question 2"]
+                Ensure the questions are realistic and challenging enough for the given role and experience level.
+                """;
+
+        String userMessage = """
+                Role: %s
+                Experience Level: %s
+                Interview Type (e.g., Technical, Behavioral, Leadership): %s
+                Number of Questions: %d
+                """.formatted(targetRole, experienceLevel, interviewType, count);
+
+        return chatClient.prompt()
+                .system(systemPrompt)
+                .user(userMessage)
+                .call()
+                .entity(new ParameterizedTypeReference<List<String>>() {});
+    }
+
+    public com.mk.careerpath.service.ai.InterviewEvaluationResult evaluateInterviewAnswer(String question, String answer, String targetRole) {
+        String systemPrompt = """
+                You are an expert interviewer evaluating a candidate's answer.
+                Analyze the response based on relevance, technical concepts, completeness, and clarity.
+
+                Generate:
+                1. A content score from 0 to 100.
+                2. Constructive feedback on what was good and what could be improved.
+                3. A brief outline of the key concepts that should have been covered in an ideal answer.
+                """;
+
+        String userMessage = """
+                Target Role: %s
+
+                Question:
+                %s
+
+                Candidate's Answer:
+                %s
+                """.formatted(targetRole, question, answer);
+
+        return chatClient.prompt()
+                .system(systemPrompt)
+                .user(userMessage)
+                .call()
+                .entity(com.mk.careerpath.service.ai.InterviewEvaluationResult.class);
     }
 }

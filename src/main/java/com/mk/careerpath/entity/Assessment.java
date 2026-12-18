@@ -23,6 +23,9 @@ public class Assessment {
     @Column(length = 5000)
     private String answersJson; // JSON string of answers
 
+    @Column(length = 2000)
+    private String categoryScoresJson; // JSON string of scores per category
+
     private Integer totalScore;
     private boolean completed = false;
     private LocalDateTime completedAt;
@@ -40,6 +43,9 @@ public class Assessment {
 
     public String getAnswersJson() { return answersJson; }
     public void setAnswersJson(String answersJson) { this.answersJson = answersJson; }
+
+    public String getCategoryScoresJson() { return categoryScoresJson; }
+    public void setCategoryScoresJson(String categoryScoresJson) { this.categoryScoresJson = categoryScoresJson; }
 
     public Integer getTotalScore() { return totalScore; }
     public void setTotalScore(Integer totalScore) { this.totalScore = totalScore; }

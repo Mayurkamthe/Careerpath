@@ -6,6 +6,7 @@ package com.mk.careerpath.service.ai;
  */
 public record CareerAssessmentResult(
         String personality,
+        String topCareerMatch,
         String strengths,
         String weaknesses,
         String bestCareers,
