@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Project ###
+career_portal.db
+uploads/
+node_modules/
+careerpath-frontend/dist/
